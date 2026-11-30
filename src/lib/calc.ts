@@ -85,6 +85,7 @@ export interface MonthSummary {
   salaryMode: Settings['salaryMode'];
   salaryBasis: Settings['salaryBasis'];
   workedMin: number;
+  totalWorkedMin: number;
   expectedMin: number;
   workingDays: number;
   recordedDays: number;
@@ -122,6 +123,7 @@ export interface YearTotals {
   annualLeaveDays: number;
   unpaidLeaveDays: number;
   workedMin: number;
+  totalWorkedMin: number;
   expectedMin: number;
   workingDays: number;
 }
@@ -279,6 +281,7 @@ export function monthSummary(data: AppData, year: number, month: number): MonthS
   const settings = effectiveSettings(data, year, month);
   const wage = wageInfo(settings);
   const days = buildMonthDays(data, year, month);
+  const today = todayKey();
 
   let otNormalMin = 0;
   let otWeekendMin = 0;
@@ -291,6 +294,7 @@ export function monthSummary(data: AppData, year: number, month: number): MonthS
   let leaveDeduction = 0;
   let leaveDeductionDays = 0;
   let workedMinValue = 0;
+  let totalWorkedMin = 0;
   let expectedMin = 0;
   let workingDays = 0;
   let recordedDays = 0;
@@ -340,6 +344,38 @@ export function monthSummary(data: AppData, year: number, month: number): MonthS
       workingDays += 1;
       expectedMin += Math.max(0, settings.dailyHours) * 60;
     }
+
+    // For completed ordinary workdays without a time record, assume the
+    // configured daily hours. Explicit absence, full-day leave, rest days and
+    // holidays are excluded. Overtime is counted even when no clock times were
+    // entered, while avoiding double-counting overtime already present in the
+    // recorded shift duration.
+    const overtime = day.otMinutes;
+    let dailyTotal = 0;
+    if (fullDayLeave || day.entry?.ab) {
+      dailyTotal = overtime;
+    } else if (!day.isRest && !day.entry?.rt) {
+      const scheduled = Math.max(0, settings.dailyHours) * 60;
+      const hourlyLeave = day.leave?.type === 'saatlik' ? day.leave.minutesPerDay : 0;
+      const missing = Math.max(0, day.entry?.df ?? 0);
+      const expectedRegular = Math.max(0, scheduled - hourlyLeave - missing);
+      if (day.workedMinutes != null) {
+        const actual = Math.max(0, day.workedMinutes - missing);
+        dailyTotal = overtime > 0
+          ? Math.max(actual, Math.min(actual, expectedRegular) + overtime)
+          : actual;
+      } else if (day.key <= today) {
+        dailyTotal = expectedRegular + overtime;
+      } else {
+        dailyTotal = overtime;
+      }
+    } else if (day.workedMinutes != null) {
+      // A recorded shift on a rest day or holiday is actual work.
+      dailyTotal = Math.max(day.workedMinutes, overtime);
+    } else {
+      dailyTotal = overtime;
+    }
+    totalWorkedMin += dailyTotal;
   }
 
   const otNormalPay = round2(wage.hourly * (1 + settings.overtimePercent / 100) * (otNormalMin / 60));
@@ -405,6 +441,7 @@ export function monthSummary(data: AppData, year: number, month: number): MonthS
     salaryMode: settings.salaryMode,
     salaryBasis: settings.salaryBasis,
     workedMin: workedMinValue,
+    totalWorkedMin,
     expectedMin,
     workingDays,
     recordedDays,
@@ -433,6 +470,7 @@ export function yearTotals(data: AppData, year: number): YearTotals {
       acc.annualLeaveDays += m.annualLeaveDays;
       acc.unpaidLeaveDays += m.unpaidLeaveDays;
       acc.workedMin += m.workedMin;
+      acc.totalWorkedMin += m.totalWorkedMin;
       acc.expectedMin += m.expectedMin;
       acc.workingDays += m.workingDays;
       return acc;
@@ -448,6 +486,7 @@ export function yearTotals(data: AppData, year: number): YearTotals {
       annualLeaveDays: 0,
       unpaidLeaveDays: 0,
       workedMin: 0,
+      totalWorkedMin: 0,
       expectedMin: 0,
       workingDays: 0,
     },

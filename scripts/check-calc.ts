@@ -171,7 +171,10 @@ equal(summary.unpaidLeaveDays, 1, 'ücretsiz izin günü');
 close(summary.leaveDeduction, 1000, 0.01, 'ücretsiz izin kesintisi');
 close(summary.totalDeduction, 2133.33, 0.02, 'toplam kesinti');
 close(summary.earned, 28466.67, 0.02, 'toplam alacak');
+close(summary.net, 28466.67, 0.02, 'rapor toplam alacak değeri');
 close(summary.workedMin, 600, 0, 'çalışılan dakika');
+close(summary.totalWorkedMin, 8280, 0, 'boş iş günleri ve fazla mesai dahil toplam dakika');
+equal(summary.leaveDayCount, 3, 'aylık tam gün izin toplamı');
 equal(summary.overtimeDays, 2, 'mesai günü');
 equal(summary.weekendWorkedDays, 1, 'hafta sonu çalışması');
 
@@ -201,6 +204,34 @@ close(
 const totals = yearTotals(data, 2026);
 equal(totals.months.length, 12, 'yıl ayları');
 close(totals.otPay, 600, 0.01, 'yıllık mesai geliri');
+close(
+  totals.totalWorkedMin,
+  totals.months.reduce((sum, item) => sum + item.totalWorkedMin, 0),
+  0,
+  'yıllık toplam çalışma dakikası',
+);
+
+// Blank completed workdays are counted as a full shift; explicit overtime
+// adds to blank days and does not double-count time already in a long shift.
+const blankDays = createDefaultData();
+blankDays.settings.dailyHours = 8;
+blankDays.settings.weeklyWorkDays = 5;
+blankDays.entries['2026-11-02'] = { ot: 120 };
+blankDays.entries['2026-11-03'] = { gi: '08:00', ci: '18:00', ot: 120 };
+blankDays.entries['2026-11-04'] = { ab: 1 };
+blankDays.leaves.push({
+  id: 'blank-leave', type: 'yillik', start: '2026-11-05', end: '2026-11-05',
+  skipWeekends: true, createdAt: '',
+});
+const blankSummary = monthSummary(blankDays, 2026, 10);
+equal(blankSummary.totalWorkedMin, 156 * 60, 'boş gün tam çalışma, mesai ekleme ve gün dışlamaları');
+equal(monthSummary(createDefaultData(), 2027, 0).totalWorkedMin, 0, 'gelecek boş günler çalışılmış sayılmaz');
+const blankYear = yearTotals(blankDays, 2026);
+equal(
+  blankYear.totalWorkedMin,
+  blankYear.months.reduce((sum, item) => sum + item.totalWorkedMin, 0),
+  'yıllık boş gün çalışma toplamı',
+);
 
 // Haftalık 6 gün çalışma: cumartesi tatil değil.
 data.settings.weeklyWorkDays = 6;

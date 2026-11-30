@@ -1,5 +1,5 @@
 // Cache the app shell and its built JS/CSS so the local-first app opens offline.
-const CACHE_NAME = 'mesai-defteri-v4.0.2';
+const CACHE_NAME = 'mesai-defteri-v4.0.3';
 const APP_BASE = new URL('./', self.registration.scope);
 const APP_URLS = [
   './index.html',
@@ -63,21 +63,27 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith((async () => {
-      try {
-        const response = await fetch(request);
+    const indexUrl = new URL('./index.html', APP_BASE);
+    const controller = new AbortController();
+    const refreshTimeout = setTimeout(() => controller.abort(), 5000);
+    const refresh = fetch(request, { signal: controller.signal })
+      .then(async (response) => {
         if (response.ok) {
           const cache = await caches.open(CACHE_NAME);
-          await cache.put(new URL('./index.html', APP_BASE), response.clone());
+          await cache.put(indexUrl, response.clone());
         }
         return response;
-      } catch {
-        const cached = await caches.match(new URL('./index.html', APP_BASE));
-        return cached || new Response('Mesai Defteri çevrimdışı kullanıma henüz hazır değil. İnternete bağlanıp uygulamayı bir kez açın.', {
-          status: 503,
-          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-        });
-      }
+      })
+      .catch(() => null)
+      .finally(() => clearTimeout(refreshTimeout));
+    event.waitUntil(refresh.then(() => undefined));
+    event.respondWith((async () => {
+      const cached = await caches.match(indexUrl);
+      if (cached) return cached;
+      return await refresh || new Response(
+        'Mesai Defteri çevrimdışı kullanıma henüz hazır değil. İnternete bağlanıp uygulamayı bir kez açın.',
+        { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
+      );
     })());
     return;
   }

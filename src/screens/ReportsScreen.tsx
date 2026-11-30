@@ -136,7 +136,7 @@ function MonthlyReport({ data, summary }: { data: AppData; summary: MonthSummary
     <>
       <Card title={`${MONTHS[summary.month]} ${summary.year} özeti`}>
         <div className="stat-grid">
-          <Stat label="Toplam çalışma" value={duration(summary.workedMin)} />
+          <Stat label="Toplam çalışma" value={duration(summary.totalWorkedMin)} />
           <Stat label="Fazla mesai" value={duration(summary.otTotalMin)} />
           <Stat label="İzin günü" value={`${summary.leaveDayCount} gün`} />
           <Stat
@@ -145,6 +145,9 @@ function MonthlyReport({ data, summary }: { data: AppData; summary: MonthSummary
             accent
           />
         </div>
+        <p className="muted center" style={{ margin: '8px 0 0' }}>
+          {MONTHS[summary.month]} ayında {duration(summary.totalWorkedMin)} çalıştınız (fazla mesai dahil).
+        </p>
         <div className="rows" style={{ marginTop: 10 }}>
           <Row label="Normal çalışma günü" value={`${summary.workingDays} gün`} />
           <Row label="Mesai yapılan gün" value={`${summary.overtimeDays} gün`} />
@@ -273,7 +276,7 @@ function YearlyReport({ data, year }: { data: AppData; year: number }) {
         <div className="stat-grid">
           <Stat label="Fazla mesai" value={duration(totals.otTotalMin)} />
           <Stat label="Mesai geliri" value={money(totals.otPay)} />
-          <Stat label="Çalışılan" value={duration(totals.workedMin)} />
+          <Stat label="Toplam çalışma" value={duration(totals.totalWorkedMin)} />
           <Stat label="İzin günü" value={`${totals.leaveDayCount} gün`} />
         </div>
         <div className="rows" style={{ marginTop: 10 }}>
@@ -540,10 +543,11 @@ function buildShareText(
   const summary = monthSummary(data, year, month);
   const lines: string[] = [
     `Mesai Defteri — ${MONTHS[month]} ${year}`,
+    `Toplam çalışma: ${duration(summary.totalWorkedMin)} (fazla mesai dahil)`,
     `Normal kazanç: ${money(summary.base)}`,
     `Fazla mesai: ${duration(summary.otTotalMin)} (${money(summary.otPay)})`,
     `Kesinti: ${money(summary.totalDeduction)}`,
-    `Toplam: ${money(summary.earned)}`,
+    `${summary.estimatedNet ? 'Tahmini net' : 'Toplam alacak'}: ${money(summary.net)}`,
   ];
 
   if (tab === 'year') {

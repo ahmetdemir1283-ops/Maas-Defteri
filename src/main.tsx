@@ -17,6 +17,8 @@ if (import.meta.env.PROD && hasManifest && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker
       .register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: 'none' })
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        console.error('Service Worker kaydedilemedi; çevrimdışı önbellek kullanılamayabilir.', error);
+      });
   });
 }
