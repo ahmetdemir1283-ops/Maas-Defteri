@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const origin = 'https://mesai.test';
+const appShellUrl = `${origin}/index.html`;
+const assetUrl = `${origin}/assets/app.js`;
+const entries = new Map([
+  [appShellUrl, new Response('<!doctype html><title>Mesai Defteri</title>')],
+  [assetUrl, new Response('window.appLoaded = true;')],
+]);
+const getUrl = (input) => new URL(typeof input === 'string' ? input : input.url ?? input.href).href;
+const cache = {
+  async match(input) {
+    return entries.get(getUrl(input))?.clone();
+  },
+  async put(input, response) {
+    entries.set(getUrl(input), response.clone());
+  },
+};
+const caches = {
+  async open() { return cache; },
+  async match(input) { return cache.match(input); },
+  async keys() { return ['mesai-defteri-v4.0.4']; },
+};
+const listeners = new Map();
+const self = {
+  registration: { scope: `${origin}/` },
+  location: { origin },
+  clients: { claim: async () => {} },
+  addEventListener(type, listener) { listeners.set(type, listener); },
+  skipWaiting: async () => {},
+};
+let networkCalls = 0;
+const fetch = async () => {
+  networkCalls += 1;
+  throw new Error('simulated offline network');
+};
+const worker = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+vm.runInNewContext(worker, {
+  self,
+  caches,
+  fetch,
+  URL,
+  Response,
+  AbortController,
+  setTimeout,
+  clearTimeout,
+});
+
+async function requestThroughWorker(request) {
+  const event = {
+    request,
+    respondWith(promise) { this.response = promise; },
+    waitUntil(promise) { this.lifetime = promise; },
+  };
+  listeners.get('fetch')(event);
+  const response = await event.response;
+  await event.lifetime;
+  return response;
+}
+
+const shell = await requestThroughWorker({ method: 'GET', mode: 'navigate', url: `${origin}/` });
+assert.equal(shell.status, 200, 'offline navigation returns the cached app shell');
+assert.match(await shell.text(), /Mesai Defteri/);
+
+const asset = await requestThroughWorker({ method: 'GET', mode: 'cors', url: assetUrl });
+assert.equal(asset.status, 200, 'offline JavaScript loads from cache');
+assert.match(await asset.text(), /appLoaded/);
+assert.equal(networkCalls, 1, 'cached app assets do not need network access');
+
+entries.clear();
+const unprepared = await requestThroughWorker({ method: 'GET', mode: 'navigate', url: `${origin}/` });
+assert.equal(unprepared.status, 503, 'missing offline cache returns a clear unavailable response');
+assert.match(await unprepared.text(), /henüz hazır değil/);
+
+console.log('Offline Service Worker checks passed (cached shell, cached asset, missing-cache fallback).');

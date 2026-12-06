@@ -18,7 +18,39 @@
     <title>Mesai Defteri</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main style="max-width:32rem;margin:18vh auto;padding:24px;font:16px/1.5 system-ui,sans-serif;color:#ecebe6">
+        <h1>Mesai Defteri</h1>
+        <p role="status">Uygulama açılıyor…</p>
+        <p>İlk açılışta bağlantı gerekir. Çevrimdışı kullanabilmek için uygulamayı önce internet bağlıyken açın.</p>
+      </main>
+    </div>
+    <script>
+      if (%PROD% && 'serviceWorker' in navigator) {
+        navigator.serviceWorker
+          .register(new URL('./sw.js', document.baseURI), { updateViaCache: 'none' })
+          .then(() => navigator.serviceWorker.ready)
+          .then(async () => {
+            const names = await caches.keys();
+            const cacheName = names.find((name) => name.startsWith('mesai-defteri-'));
+            if (cacheName) {
+              const cache = await caches.open(cacheName);
+              const shell = await cache.match(new URL('./index.html', document.baseURI));
+              if (shell) document.documentElement.dataset.offlineCache = 'ready';
+            }
+          })
+          .catch((error) => console.error('Çevrimdışı hazırlık tamamlanamadı.', error));
+      }
+      if (%PROD% && navigator.storage?.persist) {
+        const requestPersistentStorage = () => {
+          void navigator.storage.persisted().then((persisted) =>
+            persisted ? true : navigator.storage.persist(),
+          ).catch((error) => console.warn('Yerel depolama kalıcılığı alınamadı.', error));
+        };
+        requestPersistentStorage();
+        window.addEventListener('pointerdown', requestPersistentStorage, { once: true });
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

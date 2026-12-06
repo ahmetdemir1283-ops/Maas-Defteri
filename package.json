@@ -1,7 +1,7 @@
 {
   "name": "mesai-defteri",
   "private": true,
-  "version": "4.0.3",
+  "version": "4.0.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,7 +12,7 @@
     "build:single": "npm run build && node scripts/build-single.mjs",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "check": "node scripts/check-calc.ts"
+    "check": "node scripts/check-calc.ts && node scripts/check-offline.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",

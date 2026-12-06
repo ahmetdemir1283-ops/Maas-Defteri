@@ -1,5 +1,5 @@
 // Cache the app shell and its built JS/CSS so the local-first app opens offline.
-const CACHE_NAME = 'mesai-defteri-v4.0.3';
+const CACHE_NAME = 'mesai-defteri-v4.0.4';
 const APP_BASE = new URL('./', self.registration.scope);
 const APP_URLS = [
   './index.html',

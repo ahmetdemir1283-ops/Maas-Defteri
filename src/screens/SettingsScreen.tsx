@@ -10,9 +10,11 @@ import {
   useApp,
 } from '../store';
 import type { PermissionState } from '../store';
-import { ACCENTS, LEAVE_META, LEAVE_TYPES, THEME_MODES } from '../defaults';
+import { ACCENTS, APP_VERSION, LEAVE_META, LEAVE_TYPES, THEME_MODES } from '../defaults';
 import { money } from '../lib/format';
 import { MONTHS } from '../lib/date';
+import { checkOfflineCache } from '../lib/offline';
+import type { OfflineCacheStatus } from '../lib/offline';
 import { downloadBackup } from '../lib/storage';
 import type { SalaryBasis, SalaryMode, SalaryPeriod } from '../types';
 import { weekLabel } from '../lib/labels';
@@ -82,10 +84,18 @@ export default function SettingsScreen() {
   const [shiftStart, setShiftStart] = useState('08:00');
   const [shiftEnd, setShiftEnd] = useState('17:00');
   const [permission, setPermission] = useState<PermissionState>(() => notificationPermission());
+  const [offlineCacheStatus, setOfflineCacheStatus] = useState<OfflineCacheStatus>('checking');
   useEffect(() => {
     let active = true;
     void getNotificationPermission().then((result) => {
       if (active) setPermission(result);
+    });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    let active = true;
+    void checkOfflineCache().then((status) => {
+      if (active) setOfflineCacheStatus(status);
     });
     return () => { active = false; };
   }, []);
@@ -720,7 +730,19 @@ export default function SettingsScreen() {
         <div className="rows">
           <div className="row">
             <span className="lbl">Sürüm</span>
-            <span className="val">4.0</span>
+            <span className="val">{APP_VERSION}</span>
+          </div>
+          <div className="row">
+            <span className="lbl">Çevrimdışı hazırlık</span>
+            <span className="val">
+              {offlineCacheStatus === 'ready'
+                ? 'Hazır'
+                : offlineCacheStatus === 'checking'
+                  ? 'Kontrol ediliyor'
+                  : offlineCacheStatus === 'unsupported'
+                    ? 'Desteklenmiyor'
+                    : 'Hazır değil'}
+            </span>
           </div>
           <div className="row">
             <span className="lbl">Kayıt sayısı</span>
