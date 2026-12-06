@@ -21,7 +21,7 @@ const cache = {
 const caches = {
   async open() { return cache; },
   async match(input) { return cache.match(input); },
-  async keys() { return ['mesai-defteri-v4.0.5']; },
+  async keys() { return ['mesai-defteri-v4.0.6']; },
 };
 const listeners = new Map();
 const self = {
@@ -37,7 +37,16 @@ const fetch = async (input) => {
   if (installing) {
     const url = getUrl(input);
     if (url === appShellUrl) {
-      return new Response('<!doctype html><title>Mesai Defteri</title><script type="module" src="./assets/app.js"></script>');
+      const response = new Response('<!doctype html><title>Mesai Defteri</title><script type="module" src="./assets/app.js"></script>');
+      return {
+        ok: true,
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+        body: response.body,
+        type: 'basic',
+        redirected: true,
+      };
     }
     if (url === assetUrl) return new Response('window.appLoaded = true;');
     return new Response('', { status: 404 });
@@ -70,6 +79,7 @@ await installEvent.lifetime;
 installing = false;
 assert.ok(entries.has(appShellUrl), 'install caches the app shell');
 assert.ok(entries.has(assetUrl), 'install caches the built JavaScript asset');
+assert.equal(entries.get(appShellUrl).redirected, false, 'redirected shell responses are normalized before caching');
 
 async function requestThroughWorker(request) {
   const event = {

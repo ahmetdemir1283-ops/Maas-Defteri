@@ -1,5 +1,5 @@
 // Cache the app shell and its built JS/CSS so the local-first app opens offline.
-const CACHE_NAME = 'mesai-defteri-v4.0.5';
+const CACHE_NAME = 'mesai-defteri-v4.0.6';
 const APP_BASE = new URL('./', self.registration.scope);
 const APP_URLS = [
   './index.html',
@@ -11,11 +11,23 @@ const APP_URLS = [
 ];
 const BUILT_ASSETS = '__MESAI_PRECACHE_ASSETS__';
 
+// Safari rejects navigation responses served by a service worker if the cached
+// Response still carries the Fetch API's redirected flag. Rebuild redirected
+// successful responses as ordinary 200 responses before caching or returning.
+function withoutRedirect(response) {
+  if (!response.redirected || !response.ok) return response;
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     const indexUrl = new URL('./index.html', APP_BASE);
-    const response = await fetch(indexUrl, { cache: 'reload' });
+    const response = withoutRedirect(await fetch(indexUrl, { cache: 'reload' }));
     if (!response.ok) throw new Error('Uygulama başlangıç dosyası önbelleğe alınamadı.');
     await cache.put(indexUrl, response.clone());
 
@@ -29,7 +41,7 @@ self.addEventListener('install', (event) => {
     ];
     const shellAssets = [...new Map(assetUrls.map((url) => [url.href, url])).values()];
     await Promise.all(shellAssets.map(async (url) => {
-      const asset = await fetch(url, { cache: 'reload' });
+      const asset = withoutRedirect(await fetch(url, { cache: 'reload' }));
       if (!asset.ok) throw new Error(`Uygulama dosyası önbelleğe alınamadı: ${url.pathname}`);
       await cache.put(url, asset);
     }));
@@ -37,7 +49,7 @@ self.addEventListener('install', (event) => {
     await Promise.all(APP_URLS.map(async (path) => {
       const url = new URL(path, APP_BASE);
       try {
-        const file = await fetch(url, { cache: 'reload' });
+        const file = withoutRedirect(await fetch(url, { cache: 'reload' }));
         if (file.ok) await cache.put(url, file);
       } catch {
         // A missing decorative asset must not stop the app from being cached.
@@ -66,8 +78,9 @@ self.addEventListener('fetch', (event) => {
     const indexUrl = new URL('./index.html', APP_BASE);
     const controller = new AbortController();
     const refreshTimeout = setTimeout(() => controller.abort(), 5000);
-    const refresh = fetch(request, { signal: controller.signal })
-      .then(async (response) => {
+    const refresh = fetch(indexUrl, { signal: controller.signal })
+      .then(async (networkResponse) => {
+        const response = withoutRedirect(networkResponse);
         if (response.ok) {
           const cache = await caches.open(CACHE_NAME);
           await cache.put(indexUrl, response.clone());
@@ -92,7 +105,7 @@ self.addEventListener('fetch', (event) => {
     const cached = await caches.match(request, { ignoreSearch: true });
     if (cached) return cached;
     try {
-      const response = await fetch(request);
+      const response = withoutRedirect(await fetch(request));
       if (response.ok && response.type === 'basic') {
         const cache = await caches.open(CACHE_NAME);
         await cache.put(request, response.clone());
