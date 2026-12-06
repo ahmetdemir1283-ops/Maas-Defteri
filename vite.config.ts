@@ -17,7 +17,9 @@ const offlinePrecachePlugin: Plugin = {
     const worker = readFileSync(workerPath, 'utf8');
     writeFileSync(
       workerPath,
-      worker.replace("'__MESAI_PRECACHE_ASSETS__'", JSON.stringify(assets)),
+      // The service worker parses this value as JSON at install time, so inject
+      // a JavaScript string containing JSON rather than an array literal.
+      worker.replace("'__MESAI_PRECACHE_ASSETS__'", JSON.stringify(JSON.stringify(assets))),
     );
   },
 };
